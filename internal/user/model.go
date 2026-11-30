@@ -8,12 +8,12 @@ import (
 
 // User representa o usuário persistido no sistema.
 type User struct {
-	ID        uint64    `json:"id,omitempty"`
-	Nome      string    `json:"nome,omitempty"`
-	Nick      string    `json:"nick,omitempty"`
-	Email     string    `json:"email,omitempty"`
-	Senha     string    `json:"senha,omitempty"`
-	CriadoEm  time.Time `json:"criado_em,omitempty"`
+	ID       uint64    `json:"id,omitzero"`
+	Nome     string    `json:"nome,omitempty"`
+	Nick     string    `json:"nick,omitempty"`
+	Email    string    `json:"email,omitempty"`
+	Senha    string    `json:"-"`
+	CriadoEm time.Time `json:"criado_em,omitzero"`
 }
 
 // CreateInput representa os dados esperados no POST /usuarios.
@@ -24,7 +24,7 @@ type CreateInput struct {
 	Senha string `json:"senha"`
 }
 
-//Valida os dados de entrada para criacao do usuaio
+// Valida os dados de entrada para criacao do usuaio
 func (in *CreateInput) Validate() error {
 	if strings.TrimSpace(in.Nome) == "" {
 		return errors.New("nome é obrigatório")
