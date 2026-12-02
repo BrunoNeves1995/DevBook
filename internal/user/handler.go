@@ -2,23 +2,61 @@ package user
 
 import (
 	"DevBook/internal/httpx"
+	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 )
 
 // Handler agrupa os endpoints HTTP relacionados a usuários.
 type Handler struct {
-	// Futuramente: service *Service
+	service *Service
 }
 
 // NewHandler cria uma instância de Handler com suas dependências.
-func NewHandler() *Handler {
-	return &Handler{}
+func NewHandler(service *Service) *Handler {
+	return &Handler{
+		service: service,
+	}
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusCreated, map[string]string{
-		"message": "Usuário criado com sucesso!",
-	})
+	// 1. Limita o tamanho do corpo da requisição (1 MB)
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB
+
+	// 2. Decodifica o JSON recebido para o DTO de entrada
+	var createInput CreateInput
+	createInputJson := json.NewDecoder(r.Body)
+	createInputJson.DisallowUnknownFields()
+
+	if err := createInputJson.Decode(&createInput); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Erro ao decodificar JSON: " + err.Error(),
+		})
+		return
+	}
+
+	// 3. Valida os dados recebidos
+	if err := createInput.Validate(); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Dados inválidos: " + err.Error(),
+		})
+		return
+	}
+
+	// 4. Aqui você chamaria o serviço para criar o usuário no banco de dados.
+	createdUser, err := h.service.Create(r.Context(), createInput)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrAlreadyExists):
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+		default:
+			slog.Error("erro ao criar usuário", "error", err)
+			httpx.WriteError(w, http.StatusInternalServerError, "erro interno ao criar usuário")
+		}
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, createdUser)
 }
 
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {

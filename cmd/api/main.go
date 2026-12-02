@@ -2,8 +2,10 @@ package main
 
 import (
 	"DevBook/internal/config"
+	"DevBook/internal/platform/postgres"
 	"DevBook/internal/router"
 	"DevBook/internal/user"
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,7 +14,6 @@ import (
 
 func main() {
 	cfg, err := config.Load()
-
 	if err != nil {
 		newLogger("dev").Error("erro ao carregar configurações", "error", err)
 		os.Exit(1)
@@ -22,7 +23,16 @@ func main() {
 	slog.SetDefault(logger)
 
 	// Composition root: inicializa handlers e monta o roteador
-	userHandler := user.NewHandler()
+	db, err := postgres.NewDB(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("erro ao conectar ao banco de dados", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	userRespository := postgres.NewUserRepository(db)
+	userService := user.NewService(userRespository)
+	userHandler := user.NewHandler(userService)
 	handler := router.New(userHandler)
 
 	srv := &http.Server{
