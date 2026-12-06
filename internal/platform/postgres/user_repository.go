@@ -24,12 +24,12 @@ func NewUserRepository(db *sql.DB) *UserRepository {
 
 // Create implements [user.Repository].
 func (ur *UserRepository) Create(ctx context.Context, user *user.User) error {
-	const query = `INSERT INTO usuarios (nome, nick, email, senha) 
+	const query = `
+		INSERT INTO usuarios (nome, nick, email, senha) 
 		VALUES ($1, $2, $3, $4)
 		RETURNING id, criado_em
 	`
-	err := ur.db.QueryRowContext(ctx, query, user.Nome, user.Nick, user.Email, user.Senha).
-		Scan(&user.ID, &user.CriadoEm)
+	err := ur.db.QueryRowContext(ctx, query, user.Nome, user.Nick, user.Email, user.Senha).Scan(&user.ID, &user.CriadoEm)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {

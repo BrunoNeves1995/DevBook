@@ -27,7 +27,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	// 2. Decodifica o JSON recebido para o DTO de entrada
 	var createInput CreateInput
 	createInputJson := json.NewDecoder(r.Body)
-	createInputJson.DisallowUnknownFields()
+	createInputJson.DisallowUnknownFields() // valida dados recebido com da struc
 
 	if err := createInputJson.Decode(&createInput); err != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
