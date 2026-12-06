@@ -36,19 +36,15 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 3. Valida os dados recebidos
-	if err := createInput.Validate(); err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "Dados inválidos: " + err.Error(),
-		})
-		return
-	}
-
 	// 4. Aqui você chamaria o serviço para criar o usuário no banco de dados.
 	createdUser, err := h.service.Create(r.Context(), createInput)
 	if err != nil {
 		switch {
+		case errors.Is(err, ErrInvalidInput):
+			// 400: o cliente mandou um JSON válido, mas a regra de negócio recusou.
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, ErrAlreadyExists):
+			// 409: o cliente mandou um JSON válido, mas a regra de negócio recusou.
 			httpx.WriteError(w, http.StatusConflict, err.Error())
 		default:
 			slog.Error("erro ao criar usuário", "error", err)

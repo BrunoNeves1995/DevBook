@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -29,16 +30,16 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*User, error) 
 
 	// 2.Valida os dados de entrada
 	if err := input.Validate(); err != nil {
-		return nil, ErrInvalidInput
+		return nil, fmt.Errorf("%w: %s", ErrInvalidInput, err)
 	}
 
 	// 3. Gera o hash seguro da senha (nunca salva senha em texto puro)
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Senha), bcrypt.DefaultCost)
 	if err != nil {
 		if errors.Is(err, bcrypt.ErrPasswordTooLong) {
-			return nil, errors.New("senha muito longa: " + ErrInvalidInput.Error())
+			return nil, fmt.Errorf("%w: senha muito longa", ErrInvalidInput)
 		}
-		return nil, errors.New("erro ao gerar hash da senha: " + err.Error())
+		return nil, fmt.Errorf("erro ao gerar hash da senha: %w", err)
 	}
 
 	// 4. Monta a entidade User e persiste via interface Repository
@@ -50,7 +51,10 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*User, error) 
 	}
 
 	if err := s.repo.Create(ctx, u); err != nil {
-		return nil, errors.New("erro ao criar usuário: " + err.Error())
+		if errors.Is(err, ErrAlreadyExists) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("erro ao criar usuário: %w", err)
 	}
 
 	return u, nil
