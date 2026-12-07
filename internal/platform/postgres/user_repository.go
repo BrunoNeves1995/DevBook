@@ -82,3 +82,21 @@ func escapeLike(s string) string {
 	s = strings.ReplaceAll(s, `_`, `\_`)
 	return s
 }
+
+func (ur *UserRepository) GetByID(ctx context.Context, id int64) (*user.User, error) {
+	const query = `
+		SELECT id, nome, nick, email, criado_em
+		FROM usuarios
+		WHERE id = $1
+	`
+	var u user.User
+	err := ur.db.QueryRowContext(ctx, query, id).Scan(&u.ID, &u.Nome, &u.Nick, &u.Email, &u.CriadoEm)
+	if err != nil {
+		// sql.ErrNoRows é detalhe do driver. O domínio só conhece ErrNotFound.
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, user.ErrNotFound
+		}
+		return nil, fmt.Errorf("error ao buscar usuario no banco: %w", err)
+	}
+	return &u, nil
+}

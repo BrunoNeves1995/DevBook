@@ -72,3 +72,18 @@ func (s *Service) GetAll(ctx context.Context, nomeOuNick string) ([]User, error)
 	}
 	return users, nil
 }
+
+func (s *Service) GetByID(ctx context.Context, id int64) (*User, error) {
+	if id < 1 {
+		return nil, fmt.Errorf("%w: id inválido", ErrInvalidInput)
+	}
+
+	user, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("erro ao buscar usuário: %w", err)
+	}
+	return user, nil
+}

@@ -4,8 +4,10 @@ import (
 	"DevBook/internal/httpx"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 )
 
 // Handler agrupa os endpoints HTTP relacionados a usuários.
@@ -73,11 +75,27 @@ func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
 
 }
 func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{
-		"id":   id,
-		"name": "usuario1",
-	})
+	id, err := getByIdParam(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	user, err := h.service.GetByID(r.Context(), id)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidInput):
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrNotFound):
+			// 404: o id é um número válido e esse usuário não existe.
+			httpx.WriteError(w, http.StatusNotFound, err.Error())
+		default:
+			slog.Error("erro ao buscar usuário", "error", err)
+			httpx.WriteError(w, http.StatusInternalServerError, "erro interno ao buscar usuário")
+		}
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, user)
 }
 
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
@@ -94,4 +112,12 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		"id":      id,
 		"message": "Usuário deletado com sucesso!",
 	})
+}
+
+func getByIdParam(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("id inválido: %w", err)
+	}
+	return id, nil
 }
