@@ -56,11 +56,22 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetAll(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, []string{
-		"usuario1", "usuario2",
-	})
-}
+	nomeOuNick := r.URL.Query().Get("filtro")
 
+	users, err := h.service.GetAll(r.Context(), nomeOuNick)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidInput):
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		default:
+			slog.Error("erro ao buscar usuários", "error", err)
+			httpx.WriteError(w, http.StatusInternalServerError, "erro interno ao buscar usuários")
+		}
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, users)
+
+}
 func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{

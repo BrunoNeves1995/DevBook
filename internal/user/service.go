@@ -59,3 +59,16 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*User, error) 
 
 	return u, nil
 }
+
+func (s *Service) GetAll(ctx context.Context, nomeOuNick string) ([]User, error) {
+	nomeOuNick = strings.TrimSpace(nomeOuNick)
+	if nomeOuNick == "" {
+		return nil, fmt.Errorf("%w: nenhum parametro de busca fornecido", ErrInvalidInput)
+	}
+
+	users, err := s.repo.GetAll(ctx, nomeOuNick)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao buscar usuários: %w", err)
+	}
+	return users, nil
+}

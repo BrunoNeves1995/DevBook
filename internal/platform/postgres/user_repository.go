@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -38,4 +39,46 @@ func (ur *UserRepository) Create(ctx context.Context, user *user.User) error {
 		return fmt.Errorf("error ao criar usuario no banco: %w", err)
 	}
 	return nil
+}
+
+func (ur *UserRepository) GetAll(ctx context.Context, nomeOuNick string) ([]user.User, error) {
+	const query = `
+		SELECT id, nome, nick, email, criado_em
+		FROM usuarios
+		WHERE nome ILIKE $1 ESCAPE '\' OR nick ILIKE $2 ESCAPE '\'
+		ORDER BY id
+	`
+	pattern := "%"
+	if nomeOuNick != "" {
+		pattern = "%" + escapeLike(nomeOuNick) + "%"
+	}
+
+	rows, err := ur.db.QueryContext(ctx, query, pattern, pattern)
+	if err != nil {
+		return nil, fmt.Errorf("error ao buscar usuarios no banco: %w", err)
+	}
+	defer rows.Close()
+
+	// Slice vazio (não nil) para o JSON sair como [] quando não houver linhas
+	users := make([]user.User, 0)
+	for rows.Next() {
+		var u user.User
+		if err := rows.Scan(&u.ID, &u.Nome, &u.Nick, &u.Email, &u.CriadoEm); err != nil {
+			return nil, fmt.Errorf("error ao escanear usuario: %w", err)
+		}
+		users = append(users, u)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error ao iterar sobre usuarios: %w", err)
+	}
+
+	return users, nil
+}
+
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `%`, `\%`)
+	s = strings.ReplaceAll(s, `_`, `\_`)
+	return s
 }
