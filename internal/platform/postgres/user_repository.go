@@ -100,3 +100,22 @@ func (ur *UserRepository) GetByID(ctx context.Context, id int64) (*user.User, er
 	}
 	return &u, nil
 }
+
+func (ur *UserRepository) Update(ctx context.Context, user *user.User) error {
+	const query = `
+		UPDATE usuarios
+		SET nome = $1, 
+			senha = COALESCE(NULLIF($2, ''), senha)
+		WHERE id = $3
+		RETURNING id
+	`
+	err := ur.db.QueryRowContext(ctx, query, user.Nome, user.Senha, user.ID).Scan(&user.ID)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return userpkg.ErrAlreadyExists
+		}
+		return fmt.Errorf("error ao atualizar usuario no banco: %w", err)
+	}
+	return nil
+}

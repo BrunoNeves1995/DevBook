@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 var ErrInvalidInput = errors.New("dados inválidos")
@@ -34,12 +32,9 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*User, error) 
 	}
 
 	// 3. Gera o hash seguro da senha (nunca salva senha em texto puro)
-	hash, err := bcrypt.GenerateFromPassword([]byte(input.Senha), bcrypt.DefaultCost)
+	hash, err := newHash(input)
 	if err != nil {
-		if errors.Is(err, bcrypt.ErrPasswordTooLong) {
-			return nil, fmt.Errorf("%w: senha muito longa", ErrInvalidInput)
-		}
-		return nil, fmt.Errorf("erro ao gerar hash da senha: %w", err)
+		return nil, err
 	}
 
 	// 4. Monta a entidade User e persiste via interface Repository
@@ -84,6 +79,36 @@ func (s *Service) GetByID(ctx context.Context, id int64) (*User, error) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("erro ao buscar usuário: %w", err)
+	}
+	return user, nil
+}
+
+func (s *Service) Update(ctx context.Context, id int64, input UpdateInput) (*User, error) {
+	if id < 1 {
+		return nil, fmt.Errorf("%w: id inválido", ErrInvalidInput)
+	}
+
+	user, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("erro ao buscar usuário: %w", err)
+	}
+
+	user, err = input.UpdateValidate(user)
+	if err != nil {
+		if errors.Is(err, ErrInvalidInput) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("erro ao validar dados de atualização do usuário: %w", err)
+	}
+
+	if err := s.repo.Update(ctx, user); err != nil {
+		if errors.Is(err, ErrAlreadyExists) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("erro ao atualizar usuário: %w", err)
 	}
 	return user, nil
 }

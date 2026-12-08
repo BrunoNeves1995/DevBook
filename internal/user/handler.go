@@ -99,11 +99,43 @@ func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{
-		"id":      id,
-		"message": "Usuário atualizado com sucesso!",
-	})
+	// 1. Limita o tamanho do corpo da requisição (1 MB)
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // 1 MB
+
+	id, err := getByIdParam(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var updateInput UpdateInput
+	updateInputJson := json.NewDecoder(r.Body)
+	updateInputJson.DisallowUnknownFields() // valida dados recebido com da struct
+
+	if err := updateInputJson.Decode(&updateInput); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Erro ao decodificar JSON: " + err.Error(),
+		})
+		return
+	}
+
+	userUpdated, err := h.service.Update(r.Context(), id, updateInput)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidInput):
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrNotFound):
+			httpx.WriteError(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrAlreadyExists):
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+		default:
+			slog.Error("erro ao atualizar usuário", "error", err)
+			httpx.WriteError(w, http.StatusInternalServerError, "erro interno ao atualizar usuário")
+		}
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, userUpdated)
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
