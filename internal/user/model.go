@@ -2,8 +2,11 @@ package user
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 // User representa o usuário persistido no sistema.
@@ -39,4 +42,60 @@ func (in *CreateInput) Validate() error {
 		return errors.New("senha deve ter pelo menos 6 caracteres")
 	}
 	return nil
+}
+
+// UpdateInput representa os dados esperados no PUT /usuarios/{id}.
+type UpdateInput struct {
+	Nome  string `json:"nome"`
+	Senha string `json:"senha,omitempty"`
+}
+
+// Valida os dados de entrada para atualização do usuário
+func (in *UpdateInput) UpdateValidate(user *User) (*User, error) {
+	in.Nome = strings.TrimSpace(in.Nome)
+	in.Senha = strings.TrimSpace(in.Senha)
+
+	if in.Nome == "" && in.Senha == "" {
+		return nil, fmt.Errorf("%w: dados de atualização não podem ser nulos", ErrInvalidInput)
+	}
+
+	if in.Senha != "" && len(in.Senha) < 6 {
+		return nil, fmt.Errorf("%w: senha deve ter pelo menos 6 caracteres", ErrInvalidInput)
+	}
+
+	if in.Nome != "" {
+		user.Nome = in.Nome
+	}
+
+	if in.Senha != "" {
+		hash, err := newHash(in)
+		if err != nil {
+			return nil, err
+		}
+		user.Senha = string(hash)
+	}
+	return user, nil
+}
+
+type passwordInput interface {
+	password() string
+}
+
+func (in CreateInput) password() string {
+	return strings.TrimSpace(in.Senha)
+}
+
+func (in UpdateInput) password() string {
+	return strings.TrimSpace(in.Senha)
+}
+
+func newHash(input passwordInput) ([]byte, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(input.password()), bcrypt.DefaultCost)
+	if err != nil {
+		if errors.Is(err, bcrypt.ErrPasswordTooLong) {
+			return nil, fmt.Errorf("%w: senha muito longa", ErrInvalidInput)
+		}
+		return nil, fmt.Errorf("erro ao gerar hash da senha: %w", err)
+	}
+	return hash, nil
 }
