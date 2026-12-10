@@ -55,6 +55,10 @@ func (in *UpdateInput) UpdateValidate(user *User) (*User, error) {
 	in.Nome = strings.TrimSpace(in.Nome)
 	in.Senha = strings.TrimSpace(in.Senha)
 
+	if in.Nome == "" && in.Senha == "" {
+		return nil, fmt.Errorf("%w: dados de atualização não podem ser nulos", ErrInvalidInput)
+	}
+
 	if in.Senha != "" && len(in.Senha) < 6 {
 		return nil, fmt.Errorf("%w: senha deve ter pelo menos 6 caracteres", ErrInvalidInput)
 	}

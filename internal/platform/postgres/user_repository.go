@@ -119,3 +119,35 @@ func (ur *UserRepository) Update(ctx context.Context, user *user.User) error {
 	}
 	return nil
 }
+
+func (ur *UserRepository) Delete(ctx context.Context, id int64) error {
+	const query = `
+		DELETE FROM usuarios
+		WHERE id = $1
+	`
+	result, err := ur.db.ExecContext(ctx, query, id)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return userpkg.ErrNotFound
+		}
+		if errors.As(err, &pgErr) && pgErr.Code == "40P01" {
+			return userpkg.ErrTransactionConflict
+		}
+		if errors.As(err, &pgErr) && pgErr.Code == "42501" {
+			return userpkg.ErrPermissionUpdate
+		}
+
+		return fmt.Errorf("error ao deletar usuario no banco: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("erro ao verificar quantas linhas foram afetadas ao deletar usuario: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return userpkg.ErrNotFound
+	}
+	return nil
+}

@@ -112,3 +112,15 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateInput) (*Use
 	}
 	return user, nil
 }
+
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	if id < 1 {
+		return fmt.Errorf("%w: id inválido", ErrInvalidInput)
+	}
+
+	err := s.repo.Delete(ctx, id)
+	if err != nil {
+		return err
+	}
+	return nil
+}

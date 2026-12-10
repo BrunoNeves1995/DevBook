@@ -126,6 +126,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, ErrNotFound):
 			httpx.WriteError(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrTransactionConflict):
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrPermissionUpdate):
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
 		case errors.Is(err, ErrAlreadyExists):
 			httpx.WriteError(w, http.StatusConflict, err.Error())
 		default:
@@ -139,11 +143,29 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{
-		"id":      id,
-		"message": "Usuário deletado com sucesso!",
-	})
+	id, err := getByIdParam(r)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if err := h.service.Delete(r.Context(), id); err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidInput):
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrNotFound):
+			httpx.WriteError(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrTransactionConflict):
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrPermissionUpdate):
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+		default:
+			slog.Error("erro ao deletar usuário", "error", err)
+			httpx.WriteError(w, http.StatusInternalServerError, "erro interno ao deletar usuário")
+		}
+		return
+	}
+	httpx.WriteJSON(w, http.StatusNoContent, nil)
 }
 
 func getByIdParam(r *http.Request) (int64, error) {
