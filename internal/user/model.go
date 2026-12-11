@@ -3,6 +3,7 @@ package user
 import (
 	"errors"
 	"fmt"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -38,6 +39,10 @@ func (in *CreateInput) Validate() error {
 	if strings.TrimSpace(in.Email) == "" {
 		return errors.New("email é obrigatório")
 	}
+	if !validEmail(in.Email) {
+		return errors.New("email inválido")
+	}
+
 	if len(in.Senha) < 6 {
 		return errors.New("senha deve ter pelo menos 6 caracteres")
 	}
@@ -98,4 +103,13 @@ func newHash(input passwordInput) ([]byte, error) {
 		return nil, fmt.Errorf("erro ao gerar hash da senha: %w", err)
 	}
 	return hash, nil
+}
+
+func validEmail(email string) bool {
+	addr, err := mail.ParseAddress(email)
+	if err != nil {
+		return false
+	}
+	domain := addr.Address[strings.LastIndex(addr.Address, "@")+1:]
+	return addr.Address == email && strings.Contains(domain, ".")
 }
