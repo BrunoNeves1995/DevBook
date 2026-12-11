@@ -105,6 +105,10 @@ func newHash(input passwordInput) ([]byte, error) {
 	return hash, nil
 }
 
+func VerifyPassword(password, hash string) bool {
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+}
+
 func validEmail(email string) bool {
 	addr, err := mail.ParseAddress(email)
 	if err != nil {
